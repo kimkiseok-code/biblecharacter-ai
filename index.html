@@ -1481,7 +1481,20 @@ async function sendMsg(){
       headers:{'Content-Type':'application/json'},
       body:JSON.stringify({system:CHARS[currentChar].system,messages:messages})
     });
-    if(!res.ok){const err=await res.json().catch(()=>({}));throw new Error(err.error?.message||'API 오류 '+res.status);}
+    if(!res.ok){
+      const err=await res.json().catch(()=>({}));
+      // 서버가 "횟수 소진"(402)을 보내면 기존 안내 창을 띄움 (하루 무료 상한은 아래에서 문구로 안내)
+      if(res.status===402 && err.code!=='DAILY_CAP'){
+        removeTyping(); messages.pop();
+        isLoading=false; document.getElementById('sendBtn').disabled=false;
+        if(!window._currentUser){
+          localStorage.setItem('bca_guest_locked','true');
+          document.getElementById('loginPromptModal').style.display='flex';
+        } else { showLimitModal(); }
+        return;
+      }
+      throw new Error(typeof err.error==='string'?err.error:(err.error?.message||'API 오류 '+res.status));
+    }
     const data=await res.json();
     const reply=data.content?.[0]?.text||'응답을 받지 못했습니다.';
     messages.push({role:'assistant',content:reply});
